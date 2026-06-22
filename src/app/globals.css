@@ -1,0 +1,401 @@
+@import "tailwindcss";
+
+/* ============================================================
+   THE FORTY-EIGHTH HOUR — Cinematic Design System
+   War-grade dark theme, propaganda aesthetics
+   ============================================================ */
+
+@theme inline {
+  --color-bg: #030303;
+  --color-text: #c8b896;
+  --color-accent: #8b0000;
+  --color-gold: #b8860b;
+  --color-iron: #4a4a4a;
+  --color-brass: #b5a642;
+  --color-blood: #6b0000;
+  --color-glow: rgba(139, 0, 0, 0.5);
+  --color-gold-glow: rgba(184, 134, 11, 0.3);
+  --font-cinzel: var(--font-cinzel);
+  --font-montserrat: var(--font-montserrat);
+  --font-eb-garamond: var(--font-eb-garamond);
+}
+
+/* ===== BASE ===== */
+body,
+html {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-montserrat), sans-serif;
+  overflow: hidden;
+}
+
+/* ===== CINEMATIC VIGNETTE ===== */
+.vignette-overlay {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 20%,
+    rgba(0, 0, 0, 0.7) 60%,
+    rgba(0, 0, 0, 0.95) 100%
+  );
+  pointer-events: none;
+  z-index: 50;
+}
+
+/* ===== WIDESCREEN LETTERBOX ===== */
+.letterbox-overlay {
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.95) 0%,
+    transparent 8%,
+    transparent 92%,
+    rgba(0, 0, 0, 0.95) 100%
+  );
+  pointer-events: none;
+  z-index: 55;
+}
+
+/* ===== FILM GRAIN ===== */
+.film-grain {
+  position: fixed;
+  top: -50%;
+  left: -50%;
+  right: -50%;
+  bottom: -50%;
+  width: 200%;
+  height: 200%;
+  background: url('data:image/svg+xml,%3Csvg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"%3E%3Cfilter id="noiseFilter"%3E%3CfeTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="4" stitchTiles="stitch"/%3E%3C/filter%3E%3Crect width="100%25" height="100%25" filter="url(%23noiseFilter)" opacity="0.08"/%3E%3C/svg%3E');
+  pointer-events: none;
+  z-index: 60;
+  animation: grain 0.8s steps(8) infinite;
+  mix-blend-mode: overlay;
+}
+
+@keyframes grain {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  10% {
+    transform: translate(-5%, -10%);
+  }
+  20% {
+    transform: translate(-15%, 5%);
+  }
+  30% {
+    transform: translate(7%, -25%);
+  }
+  40% {
+    transform: translate(-5%, 25%);
+  }
+  50% {
+    transform: translate(-15%, 10%);
+  }
+  60% {
+    transform: translate(15%, 0%);
+  }
+  70% {
+    transform: translate(0%, 15%);
+  }
+  80% {
+    transform: translate(3%, 35%);
+  }
+  90% {
+    transform: translate(-10%, 10%);
+  }
+}
+
+/* ===== SEPIA OVERLAY ===== */
+.sepia-overlay {
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(
+    135deg,
+    rgba(30, 20, 10, 0.3),
+    rgba(50, 30, 15, 0.15)
+  );
+  pointer-events: none;
+  z-index: 45;
+  mix-blend-mode: multiply;
+}
+
+/* ===== SCANLINE ===== */
+.scanline {
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(139, 0, 0, 0.02) 2px,
+    rgba(139, 0, 0, 0.02) 4px
+  );
+  pointer-events: none;
+  z-index: 48;
+  animation: scanMove 8s linear infinite;
+}
+
+@keyframes scanMove {
+  0% {
+    transform: translateY(0);
+  }
+  100% {
+    transform: translateY(4px);
+  }
+}
+
+/* ===== FLASH OVERLAYS ===== */
+.flash-bg {
+  position: fixed;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  z-index: 5;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+
+.flash-bg.active {
+  opacity: 1;
+  transition: opacity 0.03s ease-out;
+}
+
+.flash-bg.fade {
+  opacity: 0;
+  transition: opacity 0.8s cubic-bezier(0.1, 0.9, 0.2, 1);
+}
+
+.flash-bg.red-flash {
+  background: var(--color-accent);
+}
+
+/* ===== SCENE TEXT ===== */
+.scene {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.95);
+  opacity: 0;
+  font-size: 2rem;
+  max-width: 70%;
+  line-height: 1.6;
+  font-weight: 300;
+  filter: blur(10px);
+  transition: opacity 0.6s ease, filter 0.6s ease, transform 0.6s ease;
+}
+
+.scene.active {
+  opacity: 1;
+  filter: blur(0px);
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.fade-slow {
+  transition: opacity 3.5s cubic-bezier(0.4, 0, 0.2, 1), filter 3.5s ease,
+    transform 12s linear !important;
+}
+
+.scene.active.fade-slow {
+  transform: translate(-50%, -50%) scale(1.04);
+}
+
+.fade-fast {
+  transition: opacity 0.15s ease, filter 0.15s ease, transform 0.15s ease !important;
+}
+
+/* ===== TYPOGRAPHY STYLES ===== */
+.title-font {
+  font-family: var(--font-cinzel), serif;
+  text-transform: uppercase;
+  letter-spacing: 10px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.dialogue {
+  font-family: var(--font-eb-garamond), serif;
+  font-style: italic;
+  color: #b0a690;
+  text-shadow: 0 2px 15px rgba(0, 0, 0, 0.9);
+  font-size: 2.2rem;
+  font-weight: 400;
+}
+
+.action-flash {
+  font-weight: 900;
+  font-size: 3.2rem;
+  color: var(--color-accent);
+  text-transform: uppercase;
+  letter-spacing: 6px;
+  text-shadow: 0 0 25px var(--color-glow), 0 0 50px rgba(139, 0, 0, 0.2);
+  font-family: var(--font-cinzel), serif;
+}
+
+.propaganda {
+  font-family: var(--font-cinzel), serif;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 14px;
+  color: var(--color-gold);
+  text-shadow: 0 0 20px var(--color-gold-glow), 2px 2px 0 rgba(0, 0, 0, 0.8);
+  font-size: 2.8rem;
+}
+
+.author-credit {
+  font-family: var(--font-eb-garamond), serif;
+  font-weight: 400;
+  letter-spacing: 12px;
+  color: var(--color-brass);
+  text-shadow: 0 0 30px var(--color-gold-glow);
+  font-size: 2.4rem;
+}
+
+.small-credit {
+  font-family: var(--font-montserrat), sans-serif;
+  font-size: 1rem;
+  font-weight: 300;
+  letter-spacing: 6px;
+  color: rgba(200, 184, 150, 0.5);
+  text-transform: uppercase;
+}
+
+.year-text {
+  font-family: var(--font-cinzel), serif;
+  font-size: 1.4rem;
+  letter-spacing: 10px;
+  color: rgba(184, 134, 11, 0.6);
+}
+
+.main-title {
+  font-size: 5rem !important;
+  color: #fff !important;
+  text-shadow: 0 0 30px rgba(184, 134, 11, 0.4),
+    0 0 60px rgba(139, 0, 0, 0.4), 0 0 100px rgba(139, 0, 0, 0.2) !important;
+  letter-spacing: 16px !important;
+}
+
+/* ===== GLITCH EFFECT ===== */
+.glitch {
+  position: relative;
+  color: #fff;
+}
+
+.glitch::before,
+.glitch::after {
+  content: attr(data-text);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--color-bg);
+}
+
+.glitch::before {
+  left: 3px;
+  text-shadow: -3px 0 #ff0000;
+  clip: rect(44px, 450px, 56px, 0);
+  animation: glitch-anim 2s infinite linear alternate-reverse;
+}
+
+.glitch::after {
+  left: -3px;
+  text-shadow: -3px 0 #8b0000, 3px 2px #b8860b;
+  clip: rect(44px, 450px, 56px, 0);
+  animation: glitch-anim2 2.5s infinite linear alternate-reverse;
+}
+
+@keyframes glitch-anim {
+  0% { clip: rect(10px, 9999px, 83px, 0); transform: skew(0.5deg); }
+  5% { clip: rect(51px, 9999px, 21px, 0); transform: skew(-0.5deg); }
+  10% { clip: rect(31px, 9999px, 7px, 0); transform: skew(0.2deg); }
+  15% { clip: rect(98px, 9999px, 34px, 0); transform: skew(-0.1deg); }
+  20% { clip: rect(14px, 9999px, 82px, 0); transform: skew(0.4deg); }
+  25% { clip: rect(41px, 9999px, 66px, 0); transform: skew(0.1deg); }
+  30% { clip: rect(87px, 9999px, 11px, 0); transform: skew(0.8deg); }
+  100% { clip: rect(10px, 9999px, 83px, 0); }
+}
+
+@keyframes glitch-anim2 {
+  0% { clip: rect(65px, 9999px, 100px, 0); transform: skew(0.1deg); }
+  5% { clip: rect(12px, 9999px, 65px, 0); transform: skew(-0.3deg); }
+  10% { clip: rect(89px, 9999px, 33px, 0); transform: skew(0.5deg); }
+  15% { clip: rect(34px, 9999px, 88px, 0); transform: skew(-0.2deg); }
+  20% { clip: rect(76px, 9999px, 22px, 0); transform: skew(0.7deg); }
+  25% { clip: rect(21px, 9999px, 46px, 0); transform: skew(-0.4deg); }
+  30% { clip: rect(92px, 9999px, 18px, 0); transform: skew(0.3deg); }
+  100% { clip: rect(65px, 9999px, 100px, 0); }
+}
+
+/* ===== SUBTITLE ===== */
+.subtitle-bar {
+  position: fixed;
+  bottom: 12%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-montserrat), sans-serif;
+  font-size: 0.9rem;
+  color: rgba(200, 184, 150, 0.6);
+  text-transform: uppercase;
+  letter-spacing: 5px;
+  font-weight: 300;
+  text-shadow: 0 2px 15px rgba(0, 0, 0, 0.9);
+  z-index: 20;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* ===== SCREEN SHAKE ===== */
+.vibration {
+  animation: rgbVibrate 0.12s cubic-bezier(0.36, 0.07, 0.19, 0.97) infinite !important;
+}
+
+@keyframes rgbVibrate {
+  0% { transform: translate(0); filter: drop-shadow(0 0 0 transparent); }
+  20% { transform: translate(-4px, 4px); filter: drop-shadow(5px 0 0 #8b0000) drop-shadow(-5px 0 0 #b8860b); }
+  40% { transform: translate(-4px, -4px); filter: drop-shadow(-5px 0 0 #8b0000) drop-shadow(5px 0 0 #b8860b); }
+  60% { transform: translate(4px, 4px); filter: drop-shadow(5px 0 0 #8b0000) drop-shadow(-5px 0 0 #4a4a4a); }
+  80% { transform: translate(4px, -4px); filter: drop-shadow(-5px 0 0 #8b0000) drop-shadow(5px 0 0 #4a4a4a); }
+  100% { transform: translate(0); filter: drop-shadow(0 0 0 transparent); }
+}
+
+/* ===== HEARTBEAT ===== */
+@keyframes heartbeat {
+  0%, 100% { transform: translate(-50%, -50%) scale(1); }
+  14% { transform: translate(-50%, -50%) scale(1.03); }
+  28% { transform: translate(-50%, -50%) scale(1); }
+  42% { transform: translate(-50%, -50%) scale(1.015); }
+  56% { transform: translate(-50%, -50%) scale(1); }
+}
+
+.heartbeat.active {
+  animation: heartbeat 2s ease-in-out infinite;
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 768px) {
+  .main-title {
+    font-size: 2.8rem !important;
+    letter-spacing: 8px !important;
+  }
+
+  .action-flash {
+    font-size: 2rem;
+  }
+
+  .dialogue {
+    font-size: 1.6rem;
+  }
+
+  .propaganda {
+    font-size: 1.8rem;
+    letter-spacing: 8px;
+  }
+}
