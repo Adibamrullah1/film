@@ -19,6 +19,7 @@ export default function PlayScreen({ onPlay }: PlayScreenProps) {
   const [progress, setProgress] = useState(0);
   const [logIdx, setLogIdx] = useState(0);
   const [ready, setReady] = useState(false);
+  const [exiting, setExiting] = useState(false);
 
   useEffect(() => {
     const iv = setInterval(() => {
@@ -41,14 +42,22 @@ export default function PlayScreen({ onPlay }: PlayScreenProps) {
     return () => clearInterval(iv);
   }, []);
 
+  const handleClick = () => {
+    if (exiting) return;
+    setExiting(true);
+    // Tunggu exit animation selesai, lalu switch phase
+    setTimeout(() => {
+      onPlay();
+    }, 1000);
+  };
+
   return (
     <motion.div
       id="play-screen"
-      className="fixed inset-0 z-[100] flex flex-col items-center justify-center"
+      className="fixed inset-0 z-[200] flex flex-col items-center justify-center"
       style={{ background: "linear-gradient(160deg, #0a0804, #030201, #0a0804)" }}
-      initial={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 2.2, ease: [0.4, 0, 0.2, 1] }}
+      animate={exiting ? { opacity: 0 } : { opacity: 1 }}
+      transition={{ duration: 0.9, ease: [0.4, 0, 0.2, 1] }}
     >
       {/* Decorative frame */}
       <div className="pointer-events-none absolute" style={{ top: 40, left: 40, right: 40, bottom: 40, border: "1px solid rgba(184,134,11,0.15)" }} />
@@ -107,10 +116,11 @@ export default function PlayScreen({ onPlay }: PlayScreenProps) {
         {ready && (
           <motion.button
             id="play-btn"
-            onClick={onPlay}
+            onClick={handleClick}
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, delay: 0.3 }}
+            disabled={exiting}
             className="mt-14 relative cursor-pointer overflow-hidden border border-solid bg-transparent px-14 py-5 uppercase"
             style={{
               color: "var(--color-text)",
@@ -120,14 +130,14 @@ export default function PlayScreen({ onPlay }: PlayScreenProps) {
               letterSpacing: "8px",
               fontSize: "1.1rem",
             }}
-            whileHover={{
+            whileHover={!exiting ? {
               backgroundColor: "rgba(184,134,11,0.1)",
               color: "#fff",
               borderColor: "#b8860b",
               boxShadow: "0 0 40px rgba(184,134,11,0.3), 0 0 80px rgba(184,134,11,0.1)",
               letterSpacing: "10px",
-            }}
-            whileTap={{ scale: 0.97 }}
+            } : {}}
+            whileTap={!exiting ? { scale: 0.97 } : {}}
           >
             Putar Trailer
           </motion.button>

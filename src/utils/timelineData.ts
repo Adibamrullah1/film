@@ -48,7 +48,7 @@ export const MEDIA_ASSETS: MediaAsset[] = [
 
 export const VIDEO_CLIPS_V1: VideoClip[] = [
   // Scene Images on Track 1 (V1)
-  { id: 'clip_v1_1', assetId: 'berlinRuins', track: 1, start: 3.0, end: 8.0, name: 'berlin-ruins.png' },
+  { id: 'clip_v1_1', assetId: 'berlinRuins', track: 1, start: 0.0, end: 8.0, name: 'berlin-ruins.png' },
   { id: 'clip_v1_2', assetId: 'bunkerCorridor', track: 1, start: 8.0, end: 12.0, name: 'bunker-corridor.png' },
   { id: 'clip_v1_3', assetId: 'fuhrerMirror', track: 1, start: 12.0, end: 16.0, name: 'fuhrer-mirror.png' },
   { id: 'clip_v1_4', assetId: 'bunkerMap', track: 1, start: 16.0, end: 24.0, name: 'bunker-map.png' },

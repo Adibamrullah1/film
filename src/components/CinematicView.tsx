@@ -68,19 +68,19 @@ const CinematicView = forwardRef<CinematicViewHandle, CinematicViewProps>(functi
     if (!flash) return;
 
     if (flashTrigger.type === 'white') {
-      flash.classList.remove("fade", "red-flash");
-      flash.classList.add("active");
+      flash.classList.remove("flash-fade", "flash-red");
+      flash.classList.add("flash-active");
       const timeout = setTimeout(() => {
-        flash.classList.remove("active");
-        flash.classList.add("fade");
+        flash.classList.remove("flash-active");
+        flash.classList.add("flash-fade");
       }, 60);
       return () => clearTimeout(timeout);
     } else if (flashTrigger.type === 'red') {
-      flash.classList.remove("fade");
-      flash.classList.add("active", "red-flash");
+      flash.classList.remove("flash-fade");
+      flash.classList.add("flash-active", "flash-red");
       const timeout = setTimeout(() => {
-        flash.classList.remove("active");
-        flash.classList.add("fade");
+        flash.classList.remove("flash-active");
+        flash.classList.add("flash-fade");
       }, 80);
       return () => clearTimeout(timeout);
     }
@@ -113,22 +113,22 @@ const CinematicView = forwardRef<CinematicViewHandle, CinematicViewProps>(functi
     doFlash() {
       const flash = flashRef.current;
       if (!flash) return;
-      flash.classList.remove("fade", "red-flash");
-      flash.classList.add("active");
+      flash.classList.remove("flash-fade", "flash-red");
+      flash.classList.add("flash-active");
       setTimeout(() => {
-        flash.classList.remove("active");
-        flash.classList.add("fade");
+        flash.classList.remove("flash-active");
+        flash.classList.add("flash-fade");
       }, 60);
     },
 
     doRedFlash() {
       const flash = flashRef.current;
       if (!flash) return;
-      flash.classList.remove("fade");
-      flash.classList.add("active", "red-flash");
+      flash.classList.remove("flash-fade");
+      flash.classList.add("flash-active", "flash-red");
       setTimeout(() => {
-        flash.classList.remove("active");
-        flash.classList.add("fade");
+        flash.classList.remove("flash-active");
+        flash.classList.add("flash-fade");
       }, 80);
     },
 

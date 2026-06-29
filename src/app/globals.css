@@ -343,6 +343,34 @@ html {
   100% { transform: translate(0); filter: drop-shadow(0 0 0 transparent); }
 }
 
+/* ===== CAMERA SHAKE (action scenes) ===== */
+@keyframes camShake {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  10%  { transform: translate(-3px, 2px) rotate(-0.3deg); }
+  20%  { transform: translate(3px, -2px) rotate(0.2deg); }
+  30%  { transform: translate(-4px, -1px) rotate(0.4deg); }
+  40%  { transform: translate(2px, 3px) rotate(-0.2deg); }
+  50%  { transform: translate(-2px, -3px) rotate(0.1deg); }
+  60%  { transform: translate(4px, 1px) rotate(-0.3deg); }
+  70%  { transform: translate(-1px, 3px) rotate(0.3deg); }
+  80%  { transform: translate(2px, -2px) rotate(-0.1deg); }
+  90%  { transform: translate(-3px, 1px) rotate(0.2deg); }
+}
+
+.cam-shake {
+  animation: camShake 0.15s ease-in-out;
+}
+
+/* ===== CHROMATIC ABERRATION (action cuts) ===== */
+@keyframes chromaFlicker {
+  0%, 100% { text-shadow: -1px 0 #ff000055, 1px 0 #00ffff33; }
+  50%       { text-shadow: 1px 0 #ff000077, -1px 0 #00ffff55; }
+}
+
+.chroma-action {
+  animation: chromaFlicker 0.1s steps(2) infinite;
+}
+
 /* ===== HEARTBEAT ===== */
 @keyframes heartbeat {
   0%, 100% { transform: translate(-50%, -50%) scale(1); }
