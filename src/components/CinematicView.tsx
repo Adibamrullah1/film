@@ -1,7 +1,33 @@
 "use client";
 
-import { useRef, useImperativeHandle, forwardRef, useState } from "react";
+import { useRef, useImperativeHandle, forwardRef, useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+
+export interface ColorFilters {
+  brightness: number; // e.g. 100 (%)
+  contrast: number;   // e.g. 100 (%)
+  saturation: number; // e.g. 100 (%)
+  hueShift: number;   // e.g. 0 (deg)
+  sepia?: number;     // e.g. 0 (%)
+}
+
+export interface TransformSettings {
+  scale: number;      // e.g. 1.0
+  posX: number;       // e.g. 0 (px)
+  posY: number;       // e.g. 0 (px)
+  rotation: number;   // e.g. 0 (deg)
+  opacity: number;    // e.g. 1.0
+}
+
+export interface CinematicViewProps {
+  sceneImage?: string | null;
+  activeText?: { content: string; class: string } | null;
+  activeSubtitle?: string | null;
+  colorFilters?: ColorFilters;
+  transformSettings?: TransformSettings;
+  isFullscreen?: boolean;
+  flashTrigger?: { type: 'white' | 'red'; key: number } | null;
+}
 
 export interface CinematicViewHandle {
   showText: (text: string, cssClass: string, duration?: number) => void;
@@ -12,50 +38,76 @@ export interface CinematicViewHandle {
   setSceneImage: (src: string | null) => void;
 }
 
-const CinematicView = forwardRef<CinematicViewHandle>(function CinematicView(
-  _props,
+const CinematicView = forwardRef<CinematicViewHandle, CinematicViewProps>(function CinematicView(
+  props,
   ref
 ) {
+  const {
+    sceneImage = null,
+    activeText = null,
+    activeSubtitle = null,
+    colorFilters = { brightness: 100, contrast: 100, saturation: 100, hueShift: 0, sepia: 0 },
+    transformSettings = { scale: 1.0, posX: 0, posY: 0, rotation: 0, opacity: 1.0 },
+    isFullscreen = false,
+    flashTrigger = null,
+  } = props;
+
   const sceneContainerRef = useRef<HTMLDivElement>(null);
   const subtitleRef = useRef<HTMLDivElement>(null);
   const flashRef = useRef<HTMLDivElement>(null);
-  const [sceneImage, setSceneImageState] = useState<string | null>(null);
-  const [imageKey, setImageKey] = useState(0);
+
+  // Fallback states for imperative usage
+  const [impSceneImage, setImpSceneImage] = useState<string | null>(null);
+  const [impText, setImpText] = useState<{ content: string; class: string } | null>(null);
+  const [impSubtitle, setImpSubtitle] = useState<string | null>(null);
+
+  // Monitor flashTrigger changes
+  useEffect(() => {
+    if (!flashTrigger) return;
+    const flash = flashRef.current;
+    if (!flash) return;
+
+    if (flashTrigger.type === 'white') {
+      flash.classList.remove("fade", "red-flash");
+      flash.classList.add("active");
+      const timeout = setTimeout(() => {
+        flash.classList.remove("active");
+        flash.classList.add("fade");
+      }, 60);
+      return () => clearTimeout(timeout);
+    } else if (flashTrigger.type === 'red') {
+      flash.classList.remove("fade");
+      flash.classList.add("active", "red-flash");
+      const timeout = setTimeout(() => {
+        flash.classList.remove("active");
+        flash.classList.add("fade");
+      }, 80);
+      return () => clearTimeout(timeout);
+    }
+  }, [flashTrigger]);
 
   useImperativeHandle(ref, () => ({
     showText(text: string, cssClass: string = "", duration: number = 0) {
-      const container = sceneContainerRef.current;
-      if (!container) return;
-      container.innerHTML = "";
-
-      const el = document.createElement("div");
-      el.className = `scene active ${cssClass}`;
-      if (cssClass.includes("glitch")) {
-        el.setAttribute("data-text", text.replace(/<br\s*\/?>/gi, " "));
-      }
-      el.innerHTML = text;
-      container.appendChild(el);
-
+      setImpText({ content: text, class: cssClass });
       if (duration > 0) {
         setTimeout(() => {
-          el.classList.remove("active");
+          setImpText((prev) => (prev?.content === text ? null : prev));
         }, duration);
       }
     },
 
     clearScene() {
-      const container = sceneContainerRef.current;
-      if (container) container.innerHTML = "";
+      setImpText(null);
+      setImpSceneImage(null);
     },
 
     showSubtitle(text: string, duration: number) {
-      const sub = subtitleRef.current;
-      if (!sub) return;
-      sub.innerHTML = text;
-      sub.style.opacity = "1";
-      setTimeout(() => {
-        sub.style.opacity = "0";
-      }, duration);
+      setImpSubtitle(text);
+      if (duration > 0) {
+        setTimeout(() => {
+          setImpSubtitle((prev) => (prev === text ? null : prev));
+        }, duration);
+      }
     },
 
     doFlash() {
@@ -81,79 +133,132 @@ const CinematicView = forwardRef<CinematicViewHandle>(function CinematicView(
     },
 
     setSceneImage(src: string | null) {
-      setSceneImageState(src);
-      setImageKey((k) => k + 1);
+      setImpSceneImage(src);
     },
   }));
+
+  // Resolve values prioritizing props over internal imperative state
+  const displayImage = sceneImage !== undefined ? sceneImage : impSceneImage;
+  const displayText = activeText !== undefined ? activeText : impText;
+  const displaySubtitle = activeSubtitle !== undefined ? activeSubtitle : impSubtitle;
+
+  // Build filter style from color filters
+  const filterStyle = `
+    brightness(${colorFilters.brightness}%)
+    contrast(${colorFilters.contrast}%)
+    saturate(${colorFilters.saturation}%)
+    hue-rotate(${colorFilters.hueShift}deg)
+    sepia(${colorFilters.sepia || 0}%)
+  `.trim().replace(/\s+/g, ' ');
+
+  // Build transform style
+  const transformStyle = `
+    translate(${transformSettings.posX}px, ${transformSettings.posY}px)
+    scale(${transformSettings.scale})
+    rotate(${transformSettings.rotation}deg)
+  `.trim().replace(/\s+/g, ' ');
 
   return (
     <AnimatePresence>
       <motion.div
         id="container"
-        className="relative flex h-screen w-screen flex-col items-center justify-center"
-        style={{ zIndex: 10 }}
+        className={`relative flex flex-col items-center justify-center overflow-hidden bg-[#030303] select-none ${
+          isFullscreen ? "fixed inset-0 z-[100] h-screen w-screen" : "h-full w-full max-h-full max-w-full"
+        }`}
+        style={{ zIndex: isFullscreen ? 100 : 10 }}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ duration: 1.5, delay: 0.5 }}
+        transition={{ duration: 1.0 }}
       >
-        {/* Scene background image layer */}
-        <AnimatePresence mode="wait">
-          {sceneImage && (
-            <motion.div
-              key={imageKey}
-              className="scene-bg-image"
-              style={{
-                position: "fixed",
-                inset: 0,
-                zIndex: 1,
-                backgroundImage: `url(${sceneImage})`,
-                backgroundSize: "cover",
-                backgroundPosition: "center",
-              }}
-              initial={{ opacity: 0, scale: 1.1 }}
-              animate={{ opacity: 0.45, scale: 1.0 }}
-              exit={{ opacity: 0, scale: 0.98 }}
-              transition={{ duration: 2, ease: [0.4, 0, 0.2, 1] }}
-            />
-          )}
-        </AnimatePresence>
-
-        {/* Dark overlay on top of scene image */}
-        <div
+        {/* Widescreen Matte (forced 2.39:1 aspect ratio when not in fullscreen, or standard letterbox overlay) */}
+        <div 
+          className="absolute overflow-hidden flex items-center justify-center bg-black"
           style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 2,
-            background:
-              "radial-gradient(ellipse at center, rgba(0,0,0,0.4) 0%, rgba(0,0,0,0.75) 100%)",
-            pointerEvents: "none",
+            width: '100%',
+            height: '100%',
+            aspectRatio: '21/9',
+            maxHeight: '100%',
+            maxWidth: '100%',
           }}
-        />
+        >
+          {/* Scene background image layer */}
+          <AnimatePresence mode="wait">
+            {displayImage && (
+              <motion.div
+                key={displayImage}
+                className="scene-bg-image"
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  zIndex: 1,
+                  backgroundImage: `url(${displayImage})`,
+                  backgroundSize: "cover",
+                  backgroundPosition: "center",
+                  filter: filterStyle,
+                  transform: transformStyle,
+                  opacity: transformSettings.opacity,
+                  transition: "filter 0.1s ease, transform 0.1s ease",
+                }}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: transformSettings.opacity }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.6, ease: "easeInOut" }}
+              />
+            )}
+          </AnimatePresence>
 
-        {/* Cinematic layers */}
-        <div className="film-grain" />
-        <div className="sepia-overlay" />
-        <div className="scanline" />
-        <div className="vignette-overlay" />
-        <div className="letterbox-overlay" />
+          {/* Dark radial overlay on top of scene image */}
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              zIndex: 2,
+              background: "radial-gradient(ellipse at center, rgba(0,0,0,0.2) 0%, rgba(0,0,0,0.7) 100%)",
+              pointerEvents: "none",
+            }}
+          />
 
-        {/* Flash overlay */}
-        <div ref={flashRef} className="flash-bg" />
+          {/* Flash overlay */}
+          <div ref={flashRef} className="flash-bg" style={{ zIndex: 12 }} />
 
-        {/* Main scene container */}
-        <div
-          ref={sceneContainerRef}
-          id="scene-container"
-          className="relative flex h-full w-full items-center justify-center"
-          style={{ zIndex: 15 }}
-        />
+          {/* Main scene text container */}
+          <div
+            ref={sceneContainerRef}
+            id="scene-container"
+            className="absolute inset-0 flex items-center justify-center"
+            style={{ zIndex: 15 }}
+          >
+            {displayText && (
+              <div 
+                className={`scene active ${displayText.class}`}
+                data-text={displayText.content.replace(/<br\s*\/?>/gi, " ")}
+                dangerouslySetInnerHTML={{ __html: displayText.content }}
+              />
+            )}
+          </div>
 
-        {/* Subtitle bar */}
-        <div
-          ref={subtitleRef}
-          className="subtitle-bar"
-          style={{ opacity: 0, transition: "opacity 0.8s ease", zIndex: 20 }}
-        />
+          {/* Subtitle bar */}
+          <div
+            ref={subtitleRef}
+            className="subtitle-bar"
+            style={{
+              opacity: displaySubtitle ? 1 : 0,
+              transform: "translateX(-50%)",
+              transition: "opacity 0.3s ease",
+              zIndex: 20,
+              bottom: "8%"
+            }}
+          >
+            {displaySubtitle || ""}
+          </div>
+        </div>
+
+        {/* Cinematic overlays (affect entire container view) */}
+        <div className="film-grain" style={{ pointerEvents: "none" }} />
+        <div className="sepia-overlay" style={{ pointerEvents: "none" }} />
+        <div className="scanline" style={{ pointerEvents: "none" }} />
+        <div className="vignette-overlay" style={{ pointerEvents: "none" }} />
+        <div className="letterbox-overlay" style={{ pointerEvents: "none" }} />
       </motion.div>
     </AnimatePresence>
   );

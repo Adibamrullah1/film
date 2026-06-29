@@ -16,6 +16,8 @@ export interface AudioSynth {
   stopRain: () => void;
   playKnock: () => void;
   playRiser: () => void;
+  setVolume: (track: 'master' | 'drone' | 'rain' | 'sfx', value: number) => void;
+  getVolume: (track: 'master' | 'drone' | 'rain' | 'sfx') => number;
   cleanup: () => void;
 }
 
@@ -23,7 +25,21 @@ export function useAudioSynth(): AudioSynth {
   const audioCtxRef = useRef<AudioContext | null>(null);
   const droneNodesRef = useRef<{ osc: OscillatorNode; gain: GainNode }[]>([]);
   const rainNodeRef = useRef<AudioBufferSourceNode | null>(null);
-  const rainGainRef = useRef<GainNode | null>(null);
+  const rainGainRef = useRef<GainNode | null>(null); // Rain-specific sub-gain
+
+  // Top-level Gain Node Routing for Fairlight Panel Volume Slider Mixing
+  const masterVolumeRef = useRef<GainNode | null>(null);
+  const droneVolumeRef = useRef<GainNode | null>(null);
+  const rainVolumeRef = useRef<GainNode | null>(null);
+  const sfxVolumeRef = useRef<GainNode | null>(null);
+
+  // Volumes cache
+  const volumesCache = useRef({
+    master: 0.8,
+    drone: 0.8,
+    rain: 0.8,
+    sfx: 0.8
+  });
 
   const getCtx = useCallback(() => audioCtxRef.current, []);
 
@@ -33,21 +49,69 @@ export function useAudioSynth(): AudioSynth {
         (window as unknown as { webkitAudioContext: typeof AudioContext })
           .webkitAudioContext)();
     }
-    if (audioCtxRef.current.state === "suspended") {
-      audioCtxRef.current.resume();
+    const ctx = audioCtxRef.current;
+    if (ctx.state === "suspended") {
+      ctx.resume();
     }
+
+    // Set up Master Gain
+    if (!masterVolumeRef.current) {
+      masterVolumeRef.current = ctx.createGain();
+      masterVolumeRef.current.gain.value = volumesCache.current.master;
+      masterVolumeRef.current.connect(ctx.destination);
+    }
+
+    // Set up Sub-Gains connecting to Master
+    if (!droneVolumeRef.current) {
+      droneVolumeRef.current = ctx.createGain();
+      droneVolumeRef.current.gain.value = volumesCache.current.drone;
+      droneVolumeRef.current.connect(masterVolumeRef.current);
+    }
+
+    if (!rainVolumeRef.current) {
+      rainVolumeRef.current = ctx.createGain();
+      rainVolumeRef.current.gain.value = volumesCache.current.rain;
+      rainVolumeRef.current.connect(masterVolumeRef.current);
+    }
+
+    if (!sfxVolumeRef.current) {
+      sfxVolumeRef.current = ctx.createGain();
+      sfxVolumeRef.current.gain.value = volumesCache.current.sfx;
+      sfxVolumeRef.current.connect(masterVolumeRef.current);
+    }
+  }, []);
+
+  const setVolume = useCallback((track: 'master' | 'drone' | 'rain' | 'sfx', value: number) => {
+    volumesCache.current[track] = value;
+    const ctx = getCtx();
+    if (!ctx) return;
+
+    let targetGain: GainNode | null = null;
+    if (track === 'master') targetGain = masterVolumeRef.current;
+    else if (track === 'drone') targetGain = droneVolumeRef.current;
+    else if (track === 'rain') targetGain = rainVolumeRef.current;
+    else if (track === 'sfx') targetGain = sfxVolumeRef.current;
+
+    if (targetGain) {
+      targetGain.gain.setValueAtTime(targetGain.gain.value, ctx.currentTime);
+      targetGain.gain.exponentialRampToValueAtTime(Math.max(value, 0.0001), ctx.currentTime + 0.05);
+    }
+  }, [getCtx]);
+
+  const getVolume = useCallback((track: 'master' | 'drone' | 'rain' | 'sfx') => {
+    return volumesCache.current[track];
   }, []);
 
   // Metallic tick — clock of death
   const playTick = useCallback(() => {
     const ctx = getCtx();
-    if (!ctx) return;
+    if (!ctx || !sfxVolumeRef.current) return;
     const t = ctx.currentTime;
 
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(sfxVolumeRef.current);
     osc.type = "sine";
     osc.frequency.setValueAtTime(900, t);
     osc.frequency.exponentialRampToValueAtTime(200, t + 0.04);
@@ -60,7 +124,7 @@ export function useAudioSynth(): AudioSynth {
     const osc2 = ctx.createOscillator();
     const gain2 = ctx.createGain();
     osc2.connect(gain2);
-    gain2.connect(ctx.destination);
+    gain2.connect(sfxVolumeRef.current);
     osc2.type = "triangle";
     osc2.frequency.setValueAtTime(2400, t);
     osc2.frequency.exponentialRampToValueAtTime(1800, t + 0.06);
@@ -73,14 +137,14 @@ export function useAudioSynth(): AudioSynth {
   // Deep war drum boom
   const playBoom = useCallback(() => {
     const ctx = getCtx();
-    if (!ctx) return;
+    if (!ctx || !sfxVolumeRef.current) return;
     const t = ctx.currentTime;
 
     // Sub bass
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(sfxVolumeRef.current);
     osc.type = "sine";
     osc.frequency.setValueAtTime(80, t);
     osc.frequency.exponentialRampToValueAtTime(15, t + 1.5);
@@ -101,7 +165,7 @@ export function useAudioSynth(): AudioSynth {
     dist.curve = curve;
     osc2.connect(dist);
     dist.connect(gain2);
-    gain2.connect(ctx.destination);
+    gain2.connect(sfxVolumeRef.current);
     osc2.type = "square";
     osc2.frequency.setValueAtTime(50, t);
     osc2.frequency.exponentialRampToValueAtTime(10, t + 0.8);
@@ -118,14 +182,14 @@ export function useAudioSynth(): AudioSynth {
   // Dramatic brass stab
   const playBrassStab = useCallback(() => {
     const ctx = getCtx();
-    if (!ctx) return;
+    if (!ctx || !sfxVolumeRef.current) return;
     const t = ctx.currentTime;
     const freqs = [220, 277, 330, 440];
     freqs.forEach((f, i) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(sfxVolumeRef.current!);
       osc.type = "sawtooth";
       osc.frequency.setValueAtTime(f, t);
       gain.gain.setValueAtTime(0.12, t + i * 0.02);
@@ -138,7 +202,7 @@ export function useAudioSynth(): AudioSynth {
   // Dark tension drone
   const startDrone = useCallback(() => {
     const ctx = getCtx();
-    if (!ctx || droneNodesRef.current.length > 0) return;
+    if (!ctx || !droneVolumeRef.current || droneNodesRef.current.length > 0) return;
     const t = ctx.currentTime;
     const freqs = [55, 82.5, 110];
     freqs.forEach((f) => {
@@ -150,14 +214,14 @@ export function useAudioSynth(): AudioSynth {
       filter.Q.value = 2;
       osc.connect(filter);
       filter.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(droneVolumeRef.current!);
       osc.type = "sawtooth";
       osc.frequency.setValueAtTime(f, t);
       osc.frequency.linearRampToValueAtTime(f * 1.01, t + 4);
       osc.frequency.linearRampToValueAtTime(f * 0.99, t + 8);
       osc.frequency.linearRampToValueAtTime(f, t + 12);
       gain.gain.setValueAtTime(0, t);
-      gain.gain.linearRampToValueAtTime(0.06, t + 3);
+      gain.gain.linearRampToValueAtTime(0.06, t + 2);
       osc.start(t);
       droneNodesRef.current.push({ osc, gain });
     });
@@ -168,14 +232,13 @@ export function useAudioSynth(): AudioSynth {
     if (!ctx) return;
     const t = ctx.currentTime;
     droneNodesRef.current.forEach(({ osc, gain }) => {
-      gain.gain.linearRampToValueAtTime(0, t + 3);
-      setTimeout(() => {
-        try {
-          osc.stop();
-        } catch {
-          /* already stopped */
-        }
-      }, 3500);
+      try {
+        gain.gain.setValueAtTime(gain.gain.value, t);
+        gain.gain.linearRampToValueAtTime(0, t + 0.3);
+        osc.stop(t + 0.4);
+      } catch {
+        /* ignore */
+      }
     });
     droneNodesRef.current = [];
   }, [getCtx]);
@@ -183,13 +246,13 @@ export function useAudioSynth(): AudioSynth {
   // Heartbeat thud
   const playHeartbeat = useCallback(() => {
     const ctx = getCtx();
-    if (!ctx) return;
+    if (!ctx || !sfxVolumeRef.current) return;
     const t = ctx.currentTime;
     [0, 0.15].forEach((offset) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(sfxVolumeRef.current!);
       osc.type = "sine";
       osc.frequency.setValueAtTime(60, t + offset);
       osc.frequency.exponentialRampToValueAtTime(20, t + offset + 0.2);
@@ -203,7 +266,7 @@ export function useAudioSynth(): AudioSynth {
   // Gunshot impact
   const playGunshot = useCallback(() => {
     const ctx = getCtx();
-    if (!ctx) return;
+    if (!ctx || !sfxVolumeRef.current) return;
     const t = ctx.currentTime;
 
     const bufferSize = ctx.sampleRate * 0.15;
@@ -216,14 +279,14 @@ export function useAudioSynth(): AudioSynth {
     noise.buffer = buffer;
     const noiseGain = ctx.createGain();
     noise.connect(noiseGain);
-    noiseGain.connect(ctx.destination);
+    noiseGain.connect(sfxVolumeRef.current);
     noiseGain.gain.setValueAtTime(0.6, t);
     noise.start(t);
 
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(sfxVolumeRef.current);
     osc.type = "sine";
     osc.frequency.setValueAtTime(150, t);
     osc.frequency.exponentialRampToValueAtTime(20, t + 0.2);
@@ -236,12 +299,12 @@ export function useAudioSynth(): AudioSynth {
   // Siren alarm
   const playAlarm = useCallback(() => {
     const ctx = getCtx();
-    if (!ctx) return;
+    if (!ctx || !sfxVolumeRef.current) return;
     const t = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(sfxVolumeRef.current);
     osc.type = "sine";
     osc.frequency.setValueAtTime(600, t);
     osc.frequency.linearRampToValueAtTime(900, t + 0.5);
@@ -257,7 +320,7 @@ export function useAudioSynth(): AudioSynth {
   // Rain ambiance
   const startRain = useCallback(() => {
     const ctx = getCtx();
-    if (!ctx || rainNodeRef.current) return;
+    if (!ctx || !rainVolumeRef.current || rainNodeRef.current) return;
     const bufferSize = ctx.sampleRate * 2;
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const data = buffer.getChannelData(0);
@@ -277,12 +340,12 @@ export function useAudioSynth(): AudioSynth {
 
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0, ctx.currentTime);
-    gain.gain.linearRampToValueAtTime(0.2, ctx.currentTime + 3);
+    gain.gain.linearRampToValueAtTime(0.2, ctx.currentTime + 2);
 
     node.connect(filter);
     filter.connect(filter2);
     filter2.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(rainVolumeRef.current);
     node.start();
 
     rainNodeRef.current = node;
@@ -292,15 +355,21 @@ export function useAudioSynth(): AudioSynth {
   const stopRain = useCallback(() => {
     const ctx = getCtx();
     if (!ctx || !rainGainRef.current || !rainNodeRef.current) return;
-    rainGainRef.current.gain.linearRampToValueAtTime(0, ctx.currentTime + 3);
-    const nodeRef = rainNodeRef.current;
-    setTimeout(() => {
-      try {
-        nodeRef.stop();
-      } catch {
-        /* already stopped */
-      }
-    }, 3500);
+    const t = ctx.currentTime;
+    try {
+      rainGainRef.current.gain.setValueAtTime(rainGainRef.current.gain.value, t);
+      rainGainRef.current.gain.linearRampToValueAtTime(0, t + 0.3);
+      const nodeRef = rainNodeRef.current;
+      setTimeout(() => {
+        try {
+          nodeRef.stop();
+        } catch {
+          /* ignore */
+        }
+      }, 400);
+    } catch {
+      /* ignore */
+    }
     rainNodeRef.current = null;
     rainGainRef.current = null;
   }, [getCtx]);
@@ -308,12 +377,12 @@ export function useAudioSynth(): AudioSynth {
   // Door knock
   const playKnock = useCallback(() => {
     const ctx = getCtx();
-    if (!ctx) return;
+    if (!ctx || !sfxVolumeRef.current) return;
     const t = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(sfxVolumeRef.current);
     osc.type = "triangle";
     osc.frequency.setValueAtTime(200, t);
     osc.frequency.exponentialRampToValueAtTime(30, t + 0.12);
@@ -326,7 +395,7 @@ export function useAudioSynth(): AudioSynth {
   // Rising tension
   const playRiser = useCallback(() => {
     const ctx = getCtx();
-    if (!ctx) return;
+    if (!ctx || !sfxVolumeRef.current) return;
     const t = ctx.currentTime;
     const bufferSize = ctx.sampleRate * 3;
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
@@ -347,7 +416,7 @@ export function useAudioSynth(): AudioSynth {
     gain.gain.linearRampToValueAtTime(0, t + 3);
     noise.connect(filter);
     filter.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(sfxVolumeRef.current);
     noise.start(t);
   }, [getCtx]);
 
@@ -356,9 +425,17 @@ export function useAudioSynth(): AudioSynth {
     stopDrone();
     stopRain();
     if (audioCtxRef.current) {
-      audioCtxRef.current.close();
+      try {
+        audioCtxRef.current.close();
+      } catch {
+        /* ignore */
+      }
       audioCtxRef.current = null;
     }
+    masterVolumeRef.current = null;
+    droneVolumeRef.current = null;
+    rainVolumeRef.current = null;
+    sfxVolumeRef.current = null;
   }, [stopDrone, stopRain]);
 
   return {
@@ -375,6 +452,8 @@ export function useAudioSynth(): AudioSynth {
     stopRain,
     playKnock,
     playRiser,
+    setVolume,
+    getVolume,
     cleanup,
   };
 }
